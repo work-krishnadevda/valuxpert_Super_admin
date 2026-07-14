@@ -359,6 +359,7 @@ export function TenantManagementView({
           plan_key: form.plan,
           status: editingCompany.subscription?.status || 'active',
           payment_status: editingCompany.subscription?.payment_status || 'pending',
+          apply_plan_features: false,
         });
       } else {
         await superAdminApi.createCompany(form);

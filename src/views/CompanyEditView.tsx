@@ -11,7 +11,10 @@ const toDateInputValue = (value?: string) => {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toISOString().slice(0, 10);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 };
 
 const emptyForm = {
@@ -193,6 +196,7 @@ export function CompanyEditView({ companyId, onBack }: { companyId: string; onBa
         payment_status: company.subscription?.payment_status || 'pending',
         start_date: form.subscription_start_date,
         renewal_date: form.subscription_end_date,
+        apply_plan_features: false,
       });
       onBack();
     } catch (err: any) {

@@ -152,4 +152,46 @@ export const superAdminApi = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+
+  // ---- Email Automation / Company Mailboxes ----
+  emailMailboxes: () => request<any>('/super-admin/email/mailboxes'),
+
+  companyEmailStatus: (companyId: string) =>
+    request<any>(`/super-admin/companies/${companyId}/email/status`),
+
+  connectCompanyEmail: (companyId: string, payload: any) =>
+    request<any>(`/super-admin/companies/${companyId}/email/connect`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  disconnectCompanyEmail: (companyId: string, payload: { email?: string } = {}) =>
+    request<any>(`/super-admin/companies/${companyId}/email/disconnect`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  testCompanyEmail: (companyId: string, payload: { email?: string } = {}) =>
+    request<any>(`/super-admin/companies/${companyId}/email/test`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  syncCompanyEmail: (companyId: string, payload: { email?: string } = {}) =>
+    request<any>(`/super-admin/companies/${companyId}/email/sync`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  companyEmailHistory: (
+    companyId: string,
+    params: Record<string, string | number | undefined> = {},
+  ) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') query.set(key, String(value));
+    });
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return request<any>(`/super-admin/companies/${companyId}/email/history${suffix}`);
+  },
 };

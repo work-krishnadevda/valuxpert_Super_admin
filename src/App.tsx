@@ -17,6 +17,8 @@ import { CompanyDetailView } from './views/CompanyDetailView';
 import { CompanyCreateView } from './views/CompanyCreateView';
 import { CompanyEditView } from './views/CompanyEditView';
 import { CompanyPaymentView } from './views/CompanyPaymentView';
+import { EmailMailboxesView } from './views/EmailMailboxesView';
+import { CompanyEmailView } from './views/CompanyEmailView';
 
 export default function App() {
   const [currentView, setCurrentView] = useState('dashboard');
@@ -44,6 +46,17 @@ export default function App() {
       return <CompanyEditView companyId={companyId} onBack={() => setCurrentView('tenants')} />;
     }
 
+    if (currentView.startsWith('company-email:')) {
+      const companyId = currentView.split(':')[1];
+      return (
+        <CompanyEmailView
+          companyId={companyId}
+          onBack={() => setCurrentView('email-mailboxes')}
+          onNavigate={setCurrentView}
+        />
+      );
+    }
+
     if (currentView === 'tenant-create') {
       return <CompanyCreateView onBack={() => setCurrentView('tenants')} />;
     }
@@ -57,6 +70,8 @@ export default function App() {
         return <TenantManagementView mode="suspended" onNavigate={setCurrentView} />;
       case 'tenants-trash':
         return <TenantManagementView mode="trash" onNavigate={setCurrentView} />;
+      case 'email-mailboxes':
+        return <EmailMailboxesView onNavigate={setCurrentView} />;
       case 'subscriptions':
         return <SubscriptionsView />;
       case 'billing':

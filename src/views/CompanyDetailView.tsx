@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowLeft, Building2, CreditCard, ShieldCheck, Users } from 'lucide-react';
+import { ArrowLeft, Building2, CreditCard, Mail, ShieldCheck, Users } from 'lucide-react';
 import type { ApiAuditLog, ApiCompany, ApiFeature, CompanyBillingSummary } from '../types';
 import { superAdminApi } from '../services/superAdminApi';
 
@@ -107,9 +107,21 @@ export function CompanyDetailView({ companyId, onBack, onNavigate }: CompanyDeta
           </h1>
           <p className="mt-1 font-mono text-sm font-bold text-pine/55">{company.tenant_id}</p>
         </div>
-        <span className="self-start rounded-full bg-pine px-4 py-2 text-sm font-black capitalize text-butter">
-          {company.status}
-        </span>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate(`company-email:${companyId}`)}
+              className="inline-flex items-center gap-2 rounded-full border-2 border-pine/15 bg-butter-light px-4 py-2 text-sm font-black text-pine hover:bg-pine/5"
+            >
+              <Mail size={16} />
+              Mailbox / Email
+            </button>
+          )}
+          <span className="rounded-full bg-pine px-4 py-2 text-sm font-black capitalize text-butter">
+            {company.status}
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

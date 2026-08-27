@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building2, LayoutDashboard, Users, CreditCard, Shield, Settings, FileText, Blocks, LogOut, X, ChevronDown } from 'lucide-react';
+import { Building2, LayoutDashboard, Users, CreditCard, Shield, Settings, Blocks, LogOut, X, ChevronDown, Mail } from 'lucide-react';
 import { cn } from '../utils';
 
 interface SidebarProps {
@@ -17,6 +17,7 @@ export function Sidebar({ currentView, onNavigate, isOpen, onClose, onLogout }: 
       currentView.startsWith('tenant-detail:') ||
       currentView.startsWith('tenant-payment:') ||
       currentView.startsWith('tenant-edit:') ||
+      currentView.startsWith('company-email:') ||
       currentView === 'tenant-create',
   });
 
@@ -32,12 +33,12 @@ export function Sidebar({ currentView, onNavigate, isOpen, onClose, onLogout }: 
         { id: 'tenants-trash', label: 'Trash' },
       ],
     },
+    { id: 'email-mailboxes', label: 'Email Automation', icon: Mail },
     { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
     { id: 'features', label: 'Feature Flags', icon: Blocks },
     { id: 'users', label: 'Users & Roles', icon: Users },
     { id: 'audit', label: 'Audit Logs', icon: Shield },
     { id: 'settings', label: 'Super Settings', icon: Settings },
-    // { id: 'architecture', label: 'Architecture Plan', icon: FileText },
   ];
 
   return (
@@ -66,13 +67,16 @@ export function Sidebar({ currentView, onNavigate, isOpen, onClose, onLogout }: 
       <nav className="flex-1 space-y-1.5 overflow-y-auto pr-2 custom-scrollbar -mr-2">
         {navItems.map((item) => {
           const isTenantSection = item.id === 'tenants';
+          const isEmailSection = item.id === 'email-mailboxes';
           const isActive = isTenantSection
             ? currentView.startsWith('tenants') ||
               currentView.startsWith('tenant-detail:') ||
               currentView.startsWith('tenant-payment:') ||
               currentView.startsWith('tenant-edit:') ||
               currentView === 'tenant-create'
-            : currentView === item.id;
+            : isEmailSection
+              ? currentView === 'email-mailboxes' || currentView.startsWith('company-email:')
+              : currentView === item.id;
           const isExpanded = item.children ? expandedItems[item.id] || isActive : false;
           return (
             <div key={item.id}>

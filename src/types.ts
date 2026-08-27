@@ -136,3 +136,101 @@ export interface CompanyPayment {
   received_by_email?: string;
   created_at?: string;
 }
+
+export type EmailProvider = 'imap' | 'gmail';
+export type EmailMailboxStatus = 'active' | 'disconnected' | 'error' | 'pending' | string;
+export type EmailHistoryStatus =
+  | 'processed'
+  | 'duplicate'
+  | 'rejected'
+  | 'failed'
+  | 'unparsed'
+  | string;
+
+export interface ApiEmailMailbox {
+  _id?: string;
+  company_id?: string;
+  companyId?: string;
+  company_name?: string;
+  companyName?: string;
+  tenant_id?: string;
+  email?: string;
+  provider?: EmailProvider | string;
+  status?: EmailMailboxStatus;
+  last_sync_at?: string;
+  lastSyncAt?: string;
+  last_error?: string;
+  lastError?: string;
+  allowed_domains?: string[];
+  allowedDomains?: string[];
+  allowed_senders?: string[];
+  allowedSenders?: string[];
+  imap_host?: string;
+  imapHost?: string;
+  imap_port?: number;
+  imapPort?: number;
+  imap_secure?: boolean;
+  imapSecure?: boolean;
+  connected_at?: string;
+  updated_at?: string;
+}
+
+export interface ApiEmailStatus {
+  connected?: boolean;
+  status?: EmailMailboxStatus;
+  email?: string;
+  provider?: EmailProvider | string;
+  last_sync_at?: string;
+  lastSyncAt?: string;
+  last_error?: string;
+  lastError?: string;
+  allowed_domains?: string[];
+  allowedDomains?: string[];
+  allowed_senders?: string[];
+  allowedSenders?: string[];
+  mailbox?: ApiEmailMailbox | null;
+  mailboxes?: ApiEmailMailbox[];
+}
+
+export interface ApiEmailHistoryItem {
+  _id?: string;
+  received_at?: string;
+  receivedAt?: string;
+  from?: string;
+  from_email?: string;
+  subject?: string;
+  status?: EmailHistoryStatus;
+  case_id?: string;
+  caseId?: string;
+  error?: string;
+  error_message?: string;
+  processing_time_ms?: number;
+  processingTimeMs?: number;
+  created_at?: string;
+}
+
+export interface ApiEmailHistoryResponse {
+  data?: ApiEmailHistoryItem[];
+  items?: ApiEmailHistoryItem[];
+  docs?: ApiEmailHistoryItem[];
+  total?: number;
+  totalDocs?: number;
+  page?: number;
+  limit?: number;
+  pages?: number;
+  totalPages?: number;
+}
+
+export interface ConnectEmailMailboxPayload {
+  email: string;
+  provider: EmailProvider;
+  imapHost?: string;
+  imapPort?: number;
+  imapSecure?: boolean;
+  imapPassword?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  tokenExpiry?: string;
+  allowedDomains?: string[];
+  allowedSenders?: string[];
+}

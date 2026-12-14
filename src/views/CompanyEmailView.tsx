@@ -147,6 +147,11 @@ export function CompanyEmailView({ companyId, onBack, onNavigate }: CompanyEmail
     setFormErrors((current) => {
       const next = { ...current };
       delete next[key];
+      // Either allow-list field satisfies the rule, so clear both messages together
+      if (key === 'allowedDomains' || key === 'allowedSenders') {
+        delete next.allowedDomains;
+        delete next.allowedSenders;
+      }
       return next;
     });
   };
@@ -465,19 +470,27 @@ export function CompanyEmailView({ companyId, onBack, onNavigate }: CompanyEmail
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Field label="Allowed Domains" hint="Comma-separated, e.g. hdfcbank.com, sbi.co.in">
+            <Field
+              label="Allowed Domains (optional, not used)"
+              hint="Every domain is read. A case is created only when the mail has case details."
+              error={formErrors.allowedDomains}
+            >
               <input
                 value={form.allowedDomains}
                 onChange={(event) => updateField('allowedDomains', event.target.value)}
-                className={inputClass()}
+                className={inputClass(formErrors.allowedDomains)}
                 placeholder="hdfcbank.com, sbi.co.in"
               />
             </Field>
-            <Field label="Allowed Senders" hint="Optional sender allow-list">
+            <Field
+              label="Allowed Senders"
+              hint="Optional. Sender addresses are not used to block mail."
+              error={formErrors.allowedSenders}
+            >
               <input
                 value={form.allowedSenders}
                 onChange={(event) => updateField('allowedSenders', event.target.value)}
-                className={inputClass()}
+                className={inputClass(formErrors.allowedSenders)}
                 placeholder="alerts@bank.com"
               />
             </Field>

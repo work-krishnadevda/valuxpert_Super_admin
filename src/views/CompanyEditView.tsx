@@ -69,7 +69,7 @@ export function CompanyEditView({ companyId, onBack }: { companyId: string; onBa
         admin_name: companyData.admin_contact?.name || '',
         admin_email: companyData.admin_contact?.email || '',
         admin_personal_email: companyData.admin_contact?.personal_email || '',
-        admin_password: companyData.admin_contact?.password || '',
+        admin_password: '', // never pre-filled: plaintext passwords are no longer stored
         admin_mobile: companyData.admin_contact?.mobile || '',
         tenant_login_url: companyData.admin_contact?.login_url || 'https://valuxpert.vercel.app',
         plan: companyData.subscription?.plan_key || 'starter',
@@ -116,10 +116,8 @@ export function CompanyEditView({ companyId, onBack }: { companyId: string; onBa
       ['name', 'Company Name is required.'],
       ['admin_name', 'Admin Name is required.'],
       ['admin_email', 'User Login / Email Address is required.'],
-      ['admin_password', 'Login Password is required.'],
       ['admin_personal_email', 'Personal Email is required.'],
       ['admin_mobile', 'Mobile Number is required.'],
-      ['tenant_login_url', 'Tenant Software URL is required.'],
       ['subscription_start_date', 'Subscription Start Date is required.'],
       ['subscription_end_date', 'Subscription End Date is required.'],
     ];
@@ -328,10 +326,9 @@ export function CompanyEditView({ companyId, onBack }: { companyId: string; onBa
             {[
               ['admin_name', 'Admin Name', 'text', true],
               ['admin_email', 'User Login / Email Address', 'email', true],
-              ['admin_password', 'Login Password', 'password', true],
+              ['admin_password', 'New Login Password (leave blank to keep current)', 'password', false],
               ['admin_personal_email', 'Personal Email', 'email', true],
               ['admin_mobile', 'Mobile Number', 'tel', true],
-              ['tenant_login_url', 'Tenant Software URL', 'url', true],
             ].map(([key, label, type, required]) => (
               <div key={String(key)} className={key === 'tenant_login_url' ? 'md:col-span-2' : ''}>
                 <label className="block text-xs font-bold text-pine/60 tracking-wider mb-1.5 uppercase">

@@ -37,13 +37,26 @@ export interface ApiCompany {
   name: string;
   display_name?: string;
   description?: string;
-  status: 'active' | 'suspended' | 'deleted';
+  /** Registry status (database-per-tenant): provisioning/failed while being set up. */
+  status: 'active' | 'suspended' | 'deleted' | 'provisioning' | 'failed';
+  /** Real Company document id inside the tenant's own DB (null while provisioning). */
+  company_id?: string | null;
+  tenant_slug?: string;
+  company_code?: string;
+  /** Generated company login URL: https://login.valuxpert.in/#/t/{slug} */
+  login_url?: string;
+  isolation_mode?: 'dedicated' | 'legacy_shared';
+  /** True when the tenant database could not be reached. */
+  unreachable?: boolean;
+  /** Public registry snapshot (no secrets): provisioning steps, invite status. */
+  registry?: any;
   admin_contact?: {
     name?: string;
     email?: string;
     personal_email?: string;
     mobile?: string;
     login_url?: string;
+    /** @deprecated plaintext passwords are no longer returned by the backend */
     password?: string;
     user_id?: string;
   };

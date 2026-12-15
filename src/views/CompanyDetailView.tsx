@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ArrowLeft, Building2, CreditCard, Mail, ShieldCheck, Users } from 'lucide-react';
 import type { ApiAuditLog, ApiCompany, ApiFeature, CompanyBillingSummary } from '../types';
 import { superAdminApi } from '../services/superAdminApi';
+import { ProvisioningSteps, TENANT_STATUS_STYLES } from '../components/ProvisioningSteps';
 
 type CompanyDetailViewProps = {
   companyId: string;
@@ -46,13 +47,18 @@ export function CompanyDetailView({ companyId, onBack, onNavigate }: CompanyDeta
     setLoading(true);
     setError('');
     try {
-      const [company, usersData, auditLogs, featureList, billing] = await Promise.all([
-        superAdminApi.company(companyId),
-        superAdminApi.companyUsers(companyId, { page: 1, count: 1 }),
+      const company = await superAdminApi.company(companyId);
+      // Users / billing live in the company's own database, which only exists
+      // once setup is complete. Load them for live companies only.
+      const live = company?.status === 'active' || company?.status === 'suspended';
+      const settled = await Promise.allSettled([
+        live ? superAdminApi.companyUsers(companyId, { page: 1, count: 1 }) : Promise.resolve(null),
         superAdminApi.companyAuditLogs(companyId),
         superAdminApi.features(),
-        superAdminApi.companyBilling(companyId),
+        live ? superAdminApi.companyBilling(companyId) : Promise.resolve(null),
       ]);
+      const value = (i: number) => (settled[i].status === 'fulfilled' ? (settled[i] as any).value : null);
+      const [usersData, auditLogs, featureList, billing] = [value(0), value(1), value(2), value(3)];
 
       setDetails({
         company,
@@ -118,11 +124,13 @@ export function CompanyDetailView({ companyId, onBack, onNavigate }: CompanyDeta
               Mailbox / Email
             </button>
           )}
-          <span className="rounded-full bg-pine px-4 py-2 text-sm font-black capitalize text-butter">
+          <span className={`rounded-full border px-4 py-2 text-sm font-black capitalize ${TENANT_STATUS_STYLES[company.status] || 'bg-pine text-butter'}`}>
             {company.status}
           </span>
         </div>
       </div>
+
+      <SetupAccessPanel company={company} onChanged={loadDetails} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <SummaryCard icon={<Users size={22} />} label="Employees" value={details.employeeCount} helper={`Active ${details.activeUsers} / Inactive ${details.inactiveUsers}`} dark />
@@ -156,8 +164,8 @@ export function CompanyDetailView({ companyId, onBack, onNavigate }: CompanyDeta
             ['Login Email', company.admin_contact?.email],
             ['Personal Email', company.admin_contact?.personal_email],
             ['Mobile Number', company.admin_contact?.mobile],
-            ['Tenant Software URL', company.admin_contact?.login_url],
-            ['Current Login Password', company.admin_contact?.password],
+            ['Company Login URL', company.login_url || company.admin_contact?.login_url],
+,
           ]}
         />
       </div>
@@ -327,4 +335,180 @@ function getCredentialChangeMessages(log: ApiAuditLog) {
   }
 
   return messages;
+}
+
+/** Database-per-tenant setup status, retry, and first-admin invite link. */
+function SetupAccessPanel({ company, onChanged }: { company: any; onChanged: () => void }) {
+  const id = company.tenant_id || company._id;
+  const [status, setStatus] = useState<any | null>(company.registry || null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [inviteUrl, setInviteUrl] = useState('');
+  const [retryUri, setRetryUri] = useState('');
+  const [retryAws, setRetryAws] = useState({ aws_region: '', aws_access_key_id: '', aws_secret_access_key: '' });
+  const needsSetup = company.status === 'provisioning' || company.status === 'failed';
+  const inviteAccepted = Boolean(status?.initialAdmin?.acceptedAt);
+
+  useEffect(() => {
+    if (!needsSetup) return;
+    superAdminApi.provisioningStatus(id).then(setStatus).catch(() => undefined);
+  }, [id, needsSetup]);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setErrorMsg('');
+    setMessage('');
+    try {
+      await fn();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Request failed');
+      if (err?.tenant) setStatus(err.tenant);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const retry = () =>
+    run(async () => {
+      const payload: Record<string, string> = {};
+      if (retryUri.trim()) payload.database_uri = retryUri.trim();
+      Object.entries(retryAws).forEach(([k, v]) => {
+        if (v.trim()) payload[k] = v.trim();
+      });
+      const data = await superAdminApi.retryProvisioning(id, payload);
+      setRetryUri('');
+      setRetryAws({ aws_region: '', aws_access_key_id: '', aws_secret_access_key: '' });
+      if (data?.invite_url) setInviteUrl(data.invite_url);
+      setMessage('Setup completed. Company is active.');
+      onChanged();
+    });
+
+  const [storage, setStorage] = useState({
+    s3_bucket: '',
+    aws_region: '',
+    aws_access_key_id: '',
+    aws_secret_access_key: '',
+    copy_existing: true,
+  });
+  const [showStorage, setShowStorage] = useState(false);
+  const changeStorage = () =>
+    run(async () => {
+      const payload: Record<string, any> = { copy_existing: storage.copy_existing };
+      (['s3_bucket', 'aws_region', 'aws_access_key_id', 'aws_secret_access_key'] as const).forEach((k) => {
+        if (storage[k].trim()) payload[k] = storage[k].trim();
+      });
+      const data = await superAdminApi.changeStorage(id, payload);
+      setStorage({ s3_bucket: '', aws_region: '', aws_access_key_id: '', aws_secret_access_key: '', copy_existing: true });
+      setShowStorage(false);
+      setMessage(
+        `Storage switched to ${data?.s3Bucket} (${data?.awsRegion})${data?.ownAwsAccount ? ' — company AWS account' : ''}. ${data?.copiedObjects ?? 0} existing file(s) copied.`,
+      );
+      onChanged();
+    });
+
+  const newInvite = () =>
+    run(async () => {
+      const data = await superAdminApi.reissueAdminInvite(id);
+      setInviteUrl(data?.invite_url || '');
+      setMessage('New one-time link created. Purana link ab kaam nahi karega.');
+    });
+
+  return (
+    <div className="rounded-[2rem] border-2 border-pine/10 bg-butter-light p-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-black text-pine">Setup &amp; Access</h2>
+        <span className="text-xs font-bold text-pine/55">
+          {company.isolation_mode === 'legacy_shared' ? 'Legacy shared database' : 'Dedicated database + private bucket'}
+          {company.tenant_slug ? ` · slug: ${company.tenant_slug}` : ''}
+        </span>
+      </div>
+      {company.unreachable && (
+        <p className="rounded-xl border-2 border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+          Company database abhi reachable nahi hai. Atlas cluster / credentials check karo.
+        </p>
+      )}
+      {needsSetup && <ProvisioningSteps steps={status?.provisioning?.steps} />}
+      {needsSetup && (
+        <div className="space-y-3">
+          <input
+            type="password"
+            autoComplete="off"
+            value={retryUri}
+            onChange={(e) => setRetryUri(e.target.value)}
+            placeholder="Corrected MongoDB URI (optional — leave empty to retry with stored credentials)"
+            className="w-full bg-butter border-2 border-pine/20 rounded-xl py-3 px-4 text-pine font-medium outline-none focus:border-pine"
+          />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input value={retryAws.aws_region} onChange={(e) => setRetryAws({ ...retryAws, aws_region: e.target.value })} placeholder="AWS region (optional)" className="w-full bg-butter border-2 border-pine/20 rounded-xl py-3 px-4 text-pine font-medium outline-none focus:border-pine" />
+            <input value={retryAws.aws_access_key_id} onChange={(e) => setRetryAws({ ...retryAws, aws_access_key_id: e.target.value })} autoComplete="off" placeholder="AWS Access Key ID (optional)" className="w-full bg-butter border-2 border-pine/20 rounded-xl py-3 px-4 text-pine font-medium outline-none focus:border-pine" />
+            <input type="password" value={retryAws.aws_secret_access_key} onChange={(e) => setRetryAws({ ...retryAws, aws_secret_access_key: e.target.value })} autoComplete="off" placeholder="AWS Secret Access Key (optional)" className="w-full bg-butter border-2 border-pine/20 rounded-xl py-3 px-4 text-pine font-medium outline-none focus:border-pine" />
+          </div>
+          <button onClick={retry} disabled={busy} className="px-4 py-2 bg-pine text-butter font-bold rounded-xl disabled:opacity-60">
+            {busy ? 'Working…' : 'Retry setup'}
+          </button>
+        </div>
+      )}
+      {company.status === 'active' && company.isolation_mode !== 'legacy_shared' && !inviteAccepted && (
+        <button onClick={newInvite} disabled={busy} className="px-4 py-2 border-2 border-pine/20 text-pine font-bold rounded-xl hover:bg-pine/5 disabled:opacity-60">
+          {busy ? 'Working…' : 'New admin invite link'}
+        </button>
+      )}
+      {inviteUrl && (
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-pine/60 mb-1">One-time password setup link (shown once)</p>
+          <code className="block break-all rounded-xl border-2 border-pine/15 bg-butter px-4 py-3 text-sm text-pine">{inviteUrl}</code>
+        </div>
+      )}
+      {company.status === 'active' && company.isolation_mode !== 'legacy_shared' && (
+        <div className="rounded-xl border-2 border-pine/10 bg-butter p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-bold text-pine">
+              File storage: <span className="font-mono">{company.registry?.s3Bucket || '-'}</span>
+              {company.registry?.awsRegion ? ` (${company.registry.awsRegion})` : ''}
+              {company.registry?.hasOwnAwsCredentials ? ' · company AWS account' : ' · platform AWS account'}
+            </p>
+            <button type="button" onClick={() => setShowStorage((v) => !v)} className="text-sm font-bold underline text-pine">
+              {showStorage ? 'Cancel' : 'Change storage'}
+            </button>
+          </div>
+          {showStorage && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {([
+                  ['s3_bucket', 'New bucket name (e.g. innoventure-data)', 'text'],
+                  ['aws_region', 'Bucket region (e.g. us-east-1)', 'text'],
+                  ['aws_access_key_id', 'Company AWS Access Key ID', 'text'],
+                  ['aws_secret_access_key', 'Company AWS Secret Access Key', 'password'],
+                ] as const).map(([key, placeholder, type]) => (
+                  <input
+                    key={key}
+                    type={type}
+                    autoComplete="off"
+                    value={storage[key]}
+                    onChange={(e) => setStorage({ ...storage, [key]: e.target.value })}
+                    placeholder={placeholder}
+                    className="w-full bg-butter-light border-2 border-pine/20 rounded-xl py-3 px-4 text-pine font-medium outline-none focus:border-pine"
+                  />
+                ))}
+              </div>
+              <label className="flex items-center gap-2 text-sm font-bold text-pine">
+                <input
+                  type="checkbox"
+                  checked={storage.copy_existing}
+                  onChange={(e) => setStorage({ ...storage, copy_existing: e.target.checked })}
+                />
+                Purani files nayi bucket me copy karo (purani bucket se kuch delete nahi hoga)
+              </label>
+              <button onClick={changeStorage} disabled={busy || !storage.s3_bucket.trim()} className="px-4 py-2 bg-pine text-butter font-bold rounded-xl disabled:opacity-60">
+                {busy ? 'Checking bucket & copying…' : 'Switch storage'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {message && <p className="text-sm font-bold text-green-700">{message}</p>}
+      {errorMsg && <p className="text-sm font-bold text-red-700 break-words">{errorMsg}</p>}
+    </div>
+  );
 }

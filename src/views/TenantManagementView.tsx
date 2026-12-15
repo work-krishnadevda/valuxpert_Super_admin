@@ -225,7 +225,7 @@ export function TenantManagementView({
       admin_name: company.admin_contact?.name || '',
       admin_email: company.admin_contact?.email || '',
       admin_personal_email: company.admin_contact?.personal_email || '',
-      admin_password: company.admin_contact?.password || '',
+      admin_password: '', // never pre-filled: plaintext passwords are no longer stored
       admin_mobile: company.admin_contact?.mobile || '',
       tenant_login_url: company.admin_contact?.login_url || 'http://localhost:3008',
       plan: company.subscription?.plan_key || 'starter',
@@ -259,11 +259,15 @@ export function TenantManagementView({
     });
 
     try {
-      const [freshCompany, usersData, auditLogs] = await Promise.all([
-        superAdminApi.company(company._id),
-        superAdminApi.companyUsers(company._id, { page: 1, count: 1 }),
+      const freshCompany = await superAdminApi.company(company._id);
+      // Users live in the company's own DB — only available once setup is done.
+      const live = freshCompany?.status === 'active' || freshCompany?.status === 'suspended';
+      const [usersRes, auditRes] = await Promise.allSettled([
+        live ? superAdminApi.companyUsers(company._id, { page: 1, count: 1 }) : Promise.resolve(null),
         superAdminApi.companyAuditLogs(company._id),
       ]);
+      const usersData: any = usersRes.status === 'fulfilled' ? usersRes.value : null;
+      const auditLogs: any = auditRes.status === 'fulfilled' ? auditRes.value : [];
 
       setViewDetails({
         company: freshCompany || company,
@@ -310,10 +314,8 @@ export function TenantManagementView({
       ['name', 'Company Name is required.'],
       ['admin_name', 'Admin Name is required.'],
       ['admin_email', 'User Login / Email Address is required.'],
-      ['admin_password', 'Login Password is required.'],
       ['admin_personal_email', 'Personal Email is required.'],
       ['admin_mobile', 'Mobile Number is required.'],
-      ['tenant_login_url', 'Tenant Software URL is required.'],
     ];
 
     requiredFields.forEach(([field, message]) => {
@@ -589,7 +591,11 @@ export function TenantManagementView({
                         "font-bold px-2.5 md:px-3 py-1 md:py-1.5 rounded-full text-xs md:text-sm inline-flex items-center gap-1.5 border-2 shadow-sm capitalize",
                         company.status === 'active'
                           ? "bg-[#d1f4da] text-[#115e3c] border-[#b0e8c1]"
-                          : "bg-[#ffe0e0] text-[#8a2222] border-[#ffc2c2]",
+                          : company.status === 'provisioning'
+                            ? "bg-blue-100 text-blue-800 border-blue-200"
+                            : company.status === 'suspended'
+                              ? "bg-amber-100 text-amber-800 border-amber-200"
+                              : "bg-[#ffe0e0] text-[#8a2222] border-[#ffc2c2]",
                       )}>
                         {company.status === 'active' ? <CheckCircle2 size={14} /> : <ShieldAlert size={14} />}
                         {company.status}
@@ -725,8 +731,8 @@ export function TenantManagementView({
                         ['Login Email', viewDetails.company.admin_contact?.email],
                         ['Personal Email', viewDetails.company.admin_contact?.personal_email],
                         ['Mobile Number', viewDetails.company.admin_contact?.mobile],
-                        ['Tenant Software URL', viewDetails.company.admin_contact?.login_url],
-                        ['Current Login Password', viewDetails.company.admin_contact?.password],
+                        ['Company Login URL', viewDetails.company.login_url || viewDetails.company.admin_contact?.login_url],
+,
                       ].map(([label, value]) => (
                         <div key={label} className="rounded-2xl bg-butter-light border border-pine/10 px-4 py-3">
                           <p className="text-xs font-black uppercase tracking-wider text-pine/45">{label}</p>
@@ -864,10 +870,9 @@ export function TenantManagementView({
                   {[
                     ['admin_name', 'Admin Name', 'text', true],
                     ['admin_email', 'User Login / Email Address', 'email', true],
-                    ['admin_password', 'Login Password', 'password', true],
+                    ['admin_password', 'New Login Password (leave blank to keep current)', 'password', false],
                     ['admin_personal_email', 'Personal Email', 'email', true],
                     ['admin_mobile', 'Mobile Number', 'tel', true],
-                    ['tenant_login_url', 'Tenant Software URL', 'url', true],
                   ].map(([key, label, type, required]) => (
                     <div key={String(key)} className={key === 'tenant_login_url' ? 'md:col-span-2' : ''}>
                       <label className="block text-xs font-bold text-pine/60 tracking-wider mb-1.5 uppercase">
